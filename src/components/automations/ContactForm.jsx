@@ -14,7 +14,7 @@ export default function ContactForm() {
 
   const validate = () => {
     if (!form.name.trim()) return 'Name is required.';
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(form.email)) return 'Valid email is required.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) return 'Valid email is required.';
     if (!form.subject.trim()) return 'Subject is required.';
     if (!form.message.trim()) return 'Message is required.';
     return null;

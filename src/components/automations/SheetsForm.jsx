@@ -15,7 +15,7 @@ export default function SheetsForm() {
   const onSubmit = async (e) => {
     e.preventDefault();
     if (!form.name.trim()) { setStatus('error'); setMsg('Name is required.'); return; }
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(form.email)) { setStatus('error'); setMsg('Valid email is required.'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) { setStatus('error'); setMsg('Valid email is required.'); return; }
     const idempotencyKey = key || newIdempotencyKey();
     setKey(idempotencyKey);
     setStatus('loading'); setMsg('Creating sheet row...'); setResult(null);
