@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { agentmailRouter, agentmailWebhook, isAgentMailConfigured } from './agentmail.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -37,6 +38,10 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://127.0.0.1:5173,ht
 // ---- Middleware ----
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(compression());
+
+// AgentMail webhook needs the raw body for Svix signature verification
+app.post('/api/agentmail/webhook', express.raw({ type: 'application/json', limit: '2mb' }), agentmailWebhook);
+
 app.use(express.json({ limit: '1mb' }));
 app.use(morgan(IS_PROD ? 'combined' : 'dev'));
 
@@ -59,6 +64,7 @@ const limiter = rateLimit({
   message: { success: false, error: 'Too many requests. Please try again later.' },
 });
 app.use('/api/', limiter);
+app.use('/api/agentmail', agentmailRouter);
 
 // ---- Idempotency cache (in-memory, best-effort) ----
 const idempotencyCache = new Map();
@@ -141,6 +147,17 @@ async function callMake(webhookUrl, payload) {
 
 function fail(res, status, message, code) {
   return res.status(status).json({ success: false, error: message, code });
+}
+
+// Make.com webhooks reply with plain "Accepted" by default. Turn that into a
+// clean result so the UI does not show a raw token.
+function normalizeResult(makeData, fallback) {
+  const isAccepted = (v) => typeof v === 'string' && v.trim().toLowerCase() === 'accepted';
+  if (!makeData) return { status: 'accepted', message: fallback };
+  if (isAccepted(makeData.raw) || isAccepted(makeData)) {
+    return { status: 'accepted', message: fallback };
+  }
+  return makeData;
 }
 
 // ---- Schemas ----
@@ -238,6 +255,7 @@ app.get('/api/health', (_req, res) => {
       communication: isConfigured(MAKE.communication),
       ai: isConfigured(MAKE.ai),
       data: isConfigured(MAKE.data),
+      agentmail: isAgentMailConfigured(),
     },
   });
 });
@@ -260,7 +278,7 @@ app.post(
     return {
       success: true,
       submissionId,
-      result: makeData || { message: 'Request received by automation.' },
+      result: normalizeResult(makeData, 'Request accepted by Make.com. The notification email will be sent.'),
     };
   })
 );
@@ -285,7 +303,7 @@ app.post(
     return {
       success: true,
       submissionId,
-      result: makeData || { message: 'Auto-reply request processed.' },
+      result: normalizeResult(makeData, 'Auto-reply request accepted by Make.com.'),
     };
   })
 );
@@ -307,7 +325,7 @@ app.post(
     return {
       success: true,
       submissionId,
-      result: makeData || { message: 'AI request processed.' },
+      result: normalizeResult(makeData, 'AI request accepted by Make.com.'),
     };
   })
 );
@@ -331,7 +349,7 @@ app.post(
     return {
       success: true,
       submissionId,
-      result: makeData || { message: 'Row creation request processed.' },
+      result: normalizeResult(makeData, 'Row creation request accepted by Make.com.'),
     };
   })
 );
@@ -355,7 +373,7 @@ app.post(
     return {
       success: true,
       submissionId,
-      result: makeData || { message: 'Task notification request processed.' },
+      result: normalizeResult(makeData, 'Task notification request accepted by Make.com.'),
     };
   })
 );
@@ -375,7 +393,7 @@ app.post(
     return {
       success: true,
       submissionId,
-      result: makeData || { message: 'Data processing request processed.' },
+      result: normalizeResult(makeData, 'Data processing request accepted by Make.com.'),
     };
   })
 );
