@@ -171,6 +171,7 @@ const contactSchema = z.object({
 });
 
 const autoReplySchema = z.object({
+  email: emailSchema,
   message: z.string().trim().min(1).max(5000),
   tone: z.enum(['professional', 'friendly', 'concise']).optional().default('professional'),
   idempotencyKey: z.string().max(128).optional(),
@@ -296,6 +297,7 @@ app.post(
       type: 'auto_reply',
       submissionId,
       timestamp: new Date().toISOString(),
+      email: data.email,
       message: data.message,
       tone: data.tone,
     };
