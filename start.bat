@@ -25,9 +25,23 @@ echo Starting FLOW-MATE dev server...
 start "FLOW-MATE Dev Server" cmd /k "npm run dev"
 
 echo Waiting for the app to be ready...
-timeout /t 7 /nobreak > nul
+set /a TRIES=0
+:waitloop
+set /a TRIES+=1
+curl -s -o nul --max-time 1 "http://127.0.0.1:5173" > nul 2>&1
+if not errorlevel 1 goto ready
+if %TRIES% GEQ 60 goto ready_timeout
+timeout /t 1 /nobreak > nul
+goto waitloop
 
-rem Open Chrome
+:ready_timeout
+echo App did not respond in time. Opening browser anyway...
+goto open
+
+:ready
+echo App is ready.
+
+:open
 if exist "C:\Program Files\Google\Chrome\Application\chrome.exe" (
   start "" "C:\Program Files\Google\Chrome\Application\chrome.exe" "http://localhost:5173"
 ) else if exist "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe" (
